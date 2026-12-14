@@ -65,11 +65,13 @@ RnntGreedyDecoder::set_request_options(const AsrRequestOptions& opts) {
         return;
 
     // Mirror riva's parse_riva_speech_contexts: collect every phrase (skipping
-    // class hints like "$NAME"), tokenize with the model's tokenizer, build the
-    // tree with a fixed per-token context_score of 1.0, and fold the request's
-    // boost into the fusion alpha (clamped to [0.1, max_boost]). The single
-    // max boost across the request drives one alpha for all phrases.
+    // class hints like "$NAME"), tokenize with the model's tokenizer, and fold
+    // the request's largest boost into the fusion alpha (clamped to [0.1,
+    // max_boost]). Each phrase's context_score is its context's boost relative
+    // to that largest one, so speech contexts with different boosts weigh their
+    // phrases differently; with one boost every context_score is 1.0, as in riva.
     std::vector<std::vector<int>> phrases;
+    std::vector<float> phrase_boosts;  // > 0, or 0 for a context without a boost
     float max_boost = 0.0f;
     for (const auto& sc : opts.speech_contexts) {
         if (sc.boost > 0.0f)
@@ -81,6 +83,7 @@ RnntGreedyDecoder::set_request_options(const AsrRequestOptions& opts) {
             if (ids.empty())
                 continue;
             phrases.push_back(std::move(ids));
+            phrase_boosts.push_back(std::max(sc.boost, 0.0f));
         }
     }
     if (phrases.empty()) {
@@ -99,7 +102,15 @@ RnntGreedyDecoder::set_request_options(const AsrRequestOptions& opts) {
             : 1.0f;
     bias_eff_alpha_ = bias_alpha_cfg_ * req_alpha;
 
-    const std::vector<float> scores(phrases.size(), 1.0f);  // context_score = 1.0, as in riva
+    std::vector<float> scores(phrases.size(), 1.0f);
+    if (max_boost > 0.0f) {
+        for (size_t i = 0; i < phrases.size(); ++i) {
+            if (phrase_boosts[i] > 0.0f)
+                scores[i] =
+                    std::max(0.1f, std::min(phrase_boosts[i], static_cast<float>(bias_max_boost_))) /
+                    req_alpha;
+        }
+    }
     bias_tree_.build(phrases, scores, bias_depth_scaling_);
     bias_on_ = !bias_tree_.empty();
 }

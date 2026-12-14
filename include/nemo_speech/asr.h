@@ -95,6 +95,9 @@ typedef struct nemo_speech_asr_decoder_config {
     // word's score on every emission, so an unbounded value makes the word
     // repeat spuriously; this caps it. 0 keeps the default (10.0).
     double max_boost;
+    // RNNT: the largest speech-context boost that takes effect (larger ones are clamped to it).
+    // 0 keeps the default (5.0).
+    double boosting_max_boost;
 } nemo_speech_asr_decoder_config;
 
 typedef struct nemo_speech_asr_vad_config {

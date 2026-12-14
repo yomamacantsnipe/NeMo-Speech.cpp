@@ -115,6 +115,9 @@ to_config(const nemo_speech_asr_recognizer_config* c) {
             cfg.decoder.word_insertion_score = d->word_insertion_score;
         if (HAS_FIELD(d, nemo_speech_asr_decoder_config, max_boost) && d->max_boost > 0)
             cfg.decoder.max_boost = d->max_boost;
+        if (HAS_FIELD(d, nemo_speech_asr_decoder_config, boosting_max_boost) &&
+            d->boosting_max_boost > 0)
+            cfg.decoder.boosting_max_boost = d->boosting_max_boost;
         if (!cfg.decoder.lm_path.empty())
             cfg.decoder.kind = asr_core::DecoderConfig::Kind::Flashlight;
     }
